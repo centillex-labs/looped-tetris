@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniInkling Looped Transformer — Tetris Arena (loop=N vs loop=M)</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #131a2a;
+      --panel-2: #192237;
+      --border: #25314d;
+      --text: #e6edf7;
+      --muted: #8b9bb8;
+      --left: #38bdf8;
+      --right: #a78bfa;
+      --good: #34d399;
+      --warn: #fbbf24;
+      --bad: #f87171;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #141e36 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 20px 28px;
+    }
+
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .title-block h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+    }
+
+    .subtitle {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    button:hover { background: #22304c; border-color: #3b4f7a; }
+    button:active { transform: translateY(1px); }
+    button.primary {
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      border-color: transparent;
+      color: #fff;
+    }
+    button.primary:hover { filter: brightness(1.1); }
+    button.playing {
+      background: linear-gradient(135deg, #d97706, #dc2626);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      padding-left: 8px;
+      border-left: 1px solid var(--border);
+    }
+
+    select, input[type="number"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 96px;
+      accent-color: #6366f1;
+    }
+
+    .arena {
+      display: grid;
+      grid-template-columns: minmax(340px, 1fr) minmax(270px, 320px) minmax(340px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1120px) {
+      .arena {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .player-card, .center-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .player-card.left-side { border-top: 3px solid var(--left); }
+    .player-card.right-side { border-top: 3px solid var(--right); }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .player-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .left-color { color: var(--left); }
+    .right-color { color: var(--right); }
+
+    .depth-pill {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .board-row {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    canvas.tetris-board {
+      background: #070b13;
+      border: 2px solid #263452;
+      border-radius: 8px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      display: block;
+    }
+
+    .side-mini {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 104px;
+    }
+
+    .mini-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .mini-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .mini-val {
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    canvas.next-canvas {
+      display: block;
+      margin: 4px auto 0;
+      background: #0a101d;
+      border-radius: 6px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .trace-box {
+      margin-top: 12px;
+      background: #0d1322;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .trace-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .flip-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(52, 211, 153, 0.16);
+      color: var(--good);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .trace-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.76rem;
+    }
+
+    .trace-row {
+      display: grid;
+      grid-template-columns: 36px 76px 46px 1fr 48px;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .trace-row.optimal {
+      background: rgba(52, 211, 153, 0.09);
+    }
+
+    .delta-bar-wrap {
+      height: 7px;
+      background: #1b2438;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .delta-bar {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #a78bfa);
+    }
+
+    .center-section {
+      margin-bottom: 14px;
+    }
+    .center-section:last-child { margin-bottom: 0; }
+
+    .section-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .vs-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      background: var(--panel-2);
+      border-radius: 8px;
+      margin-bottom: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .vs-left { text-align: left; font-weight: 700; color: var(--left); font-size: 0.96rem; }
+    .vs-mid { text-align: center; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .vs-right { text-align: right; font-weight: 700; color: var(--right); font-size: 0.96rem; }
+
+    canvas.sparkline {
+      width: 100%;
+      height: 92px;
+      background: #0a101d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: block;
+    }
+
+    .event-log {
+      max-height: 150px;
+      overflow-y: auto;
+      background: #0a101d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.74rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .event-item.flip { color: var(--good); }
+    .event-item.clear { color: var(--warn); }
+
+    .status-dead {
+      background: rgba(248, 113, 113, 0.16);
+      color: var(--bad);
+      border-color: rgba(248, 113, 113, 0.4);
+    }
+
+    .legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-block">
+        <h1>
+          MiniInkling Looped Transformer — Tetris Arena
+          <span class="badge" id="model-badge">Loading...</span>
+        </h1>
+        <div class="subtitle" id="arch-subtitle">
+          Identical shared weights &amp; matched 7-bag piece stream — only the internal core loop count differs.
+        </div>
+      </div>
+      <div class="badge" id="seed-badge">Seed: —</div>
+    </header>
+
+    <div class="controls">
+      <button class="primary" id="btn-play">▶ Play</button>
+      <button id="btn-step">⏭ Step</button>
+      <button id="btn-reset">↻ Reset</button>
+      <button id="btn-new-seed">🎲 New Seed</button>
+
+      <div class="ctrl-group">
+        <label for="left-loops" class="left-color"><strong>Left</strong> loops:</label>
+        <select id="left-loops"></select>
+      </div>
+
+      <div class="ctrl-group">
+        <label for="right-loops" class="right-color"><strong>Right</strong> loops:</label>
+        <select id="right-loops"></select>
+      </div>
+
+      <div class="ctrl-group">
+        <label for="garbage-rows">Garbage:</label>
+        <select id="garbage-rows">
+          <option value="0">0 rows</option>
+          <option value="4">4 rows</option>
+          <option value="6">6 rows</option>
+          <option value="8">8 rows</option>
+          <option value="10">10 rows</option>
+        </select>
+      </div>
+
+      <div class="ctrl-group">
+        <label for="speed-slider">Speed:</label>
+        <input id="speed-slider" type="range" min="1" max="25" value="8" />
+        <span id="speed-label" style="min-width: 50px;">8 mv/s</span>
+      </div>
+
+      <div class="ctrl-group">
+        <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;">
+          <input type="checkbox" id="show-expert" checked />
+          Expert Ghost
+        </label>
+      </div>
+    </div>
+
+    <div class="arena">
+      <!-- LEFT PLAYER -->
+      <section class="player-card left-side">
+        <div class="card-header">
+          <div class="player-title left-color">
+            <span id="left-title">loop=1</span>
+            <span class="depth-pill" id="left-depth">Depth 4</span>
+          </div>
+          <span class="depth-pill" id="left-status">READY</span>
+        </div>
+
+        <div class="board-row">
+          <canvas id="canvas-left" class="tetris-board" width="240" height="480"></canvas>
+          <div class="side-mini">
+            <div class="mini-box">
+              <div class="mini-label">Next Piece</div>
+              <canvas id="next-left" class="next-canvas" width="76" height="56"></canvas>
+              <div class="mini-sub" id="left-next-name">—</div>
+            </div>
+            <div class="mini-box">
+              <div class="mini-label">Lines</div>
+              <div class="mini-val left-color" id="left-lines">0</div>
+            </div>
+            <div class="mini-box">
+              <div class="mini-label">Score</div>
+              <div class="mini-val" id="left-score">0</div>
+            </div>
+            <div class="mini-box">
+              <div class="mini-label">Pieces</div>
+              <div class="mini-val" id="left-pieces">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="mini-box">
+            <div class="mini-label">Exp Top-1</div>
+            <div class="mini-val" id="left-top1">—</div>
+          </div>
+          <div class="mini-box">
+            <div class="mini-label">Avg Regret</div>
+            <div class="mini-val" id="left-regret">—</div>
+          </div>
+          <div class="mini-box">
+            <div class="mini-label">Latency</div>
+            <div class="mini-val" id="left-ms">—</div>
+          </div>
+        </div>
+
+        <div class="trace-box">
+          <div class="trace-header">
+            <span>Internal Loop Thought Trace</span>
+            <span id="left-flip-tag"></span>
+          </div>
+          <div class="trace-list" id="left-trace">
+            <div style="color: var(--muted);">Press Play or Step to inspect loop outputs.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CENTER COMPARISON HUD -->
+      <section class="center-card">
+        <div class="center-section">
+          <div class="section-title">Live Head-to-Head</div>
+          <div class="vs-row">
+            <div class="vs-left" id="vs-lines-l">0</div>
+            <div class="vs-mid">Lines</div>
+            <div class="vs-right" id="vs-lines-r">0</div>
+          </div>
+          <div class="vs-row">
+            <div class="vs-left" id="vs-score-l">0</div>
+            <div class="vs-mid">Score</div>
+            <div class="vs-right" id="vs-score-r">0</div>
+          </div>
+          <div class="vs-row">
+            <div class="vs-left" id="vs-top1-l">0%</div>
+            <div class="vs-mid">Expert Top-1</div>
+            <div class="vs-right" id="vs-top1-r">0%</div>
+          </div>
+          <div class="vs-row">
+            <div class="vs-left" id="vs-regret-l">0.00</div>
+            <div class="vs-mid">Mean Regret ↓</div>
+            <div class="vs-right" id="vs-regret-r">0.00</div>
+          </div>
+          <div class="vs-row">
+            <div class="vs-left" id="vs-ms-l">0.0 ms</div>
+            <div class="vs-mid">Speed / Move</div>
+            <div class="vs-right" id="vs-ms-r">0.0 ms</div>
+          </div>
+          <div class="vs-row">
+            <div class="vs-left" id="vs-flips-l">0</div>
+            <div class="vs-mid">Mind Changes</div>
+            <div class="vs-right" id="vs-flips-r">0</div>
+          </div>
+        </div>
+
+        <div class="center-section">
+          <div class="section-title">Mean Q-Regret Over Time (Lower is Better)</div>
+          <canvas id="chart-regret" class="sparkline" width="286" height="92"></canvas>
+          <div class="legend">
+            <span class="left-color" id="legend-left">■ loop=1</span>
+            <span class="right-color" id="legend-right">■ loop=4</span>
+          </div>
+        </div>
+
+        <div class="center-section">
+          <div class="section-title">Cumulative Lines Cleared</div>
+          <canvas id="chart-lines" class="sparkline" width="286" height="92"></canvas>
+        </div>
+
+        <div class="center-section">
+          <div class="section-title">Notable Events (Mind-Changes &amp; Clears)</div>
+          <div class="event-log" id="event-log">
+            <div style="color: var(--muted);">Waiting for match start...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PLAYER -->
+      <section class="player-card right-side">
+        <div class="card-header">
+          <div class="player-title right-color">
+            <span id="right-title">loop=4</span>
+            <span class="depth-pill" id="right-depth">Depth 10</span>
+          </div>
+          <span class="depth-pill" id="right-status">READY</span>
+        </div>
+
+        <div class="board-row">
+          <canvas id="canvas-right" class="tetris-board" width="240" height="480"></canvas>
+          <div class="side-mini">
+            <div class="mini-box">
+              <div class="mini-label">Next Piece</div>
+              <canvas id="next-right" class="next-canvas" width="76" height="56"></canvas>
+              <div class="mini-sub" id="right-next-name">—</div>
+            </div>
+            <div class="mini-box">
+              <div class="mini-label">Lines</div>
+              <div class="mini-val right-color" id="right-lines">0</div>
+            </div>
+            <div class="mini-box">
+              <div class="mini-label">Score</div>
+              <div class="mini-val" id="right-score">0</div>
+            </div>
+            <div class="mini-box">
+              <div class="mini-label">Pieces</div>
+              <div class="mini-val" id="right-pieces">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="mini-box">
+            <div class="mini-label">Exp Top-1</div>
+            <div class="mini-val" id="right-top1">—</div>
+          </div>
+          <div class="mini-box">
+            <div class="mini-label">Avg Regret</div>
+            <div class="mini-val" id="right-regret">—</div>
+          </div>
+          <div class="mini-box">
+            <div class="mini-label">Latency</div>
+            <div class="mini-val" id="right-ms">—</div>
+          </div>
+        </div>
+
+        <div class="trace-box">
+          <div class="trace-header">
+            <span>Internal Loop Thought Trace</span>
+            <span id="right-flip-tag"></span>
+          </div>
+          <div class="trace-list" id="right-trace">
+            <div style="color: var(--muted);">Press Play or Step to inspect loop outputs.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = {
+      0: null,
+      1: { fill: '#22d3ee', light: '#67e8f9', dark: '#0891b2' }, // I - Cyan
+      2: { fill: '#facc15', light: '#fef08a', dark: '#ca8a04' }, // O - Yellow
+      3: { fill: '#c084fc', light: '#e9d5ff', dark: '#9333ea' }, // T - Purple
+      4: { fill: '#4ade80', light: '#bbf7d0', dark: '#16a34a' }, // S - Green
+      5: { fill: '#f87171', light: '#fecaca', dark: '#dc2626' }, // Z - Red
+      6: { fill: '#60a5fa', light: '#bfdbfe', dark: '#2563eb' }, // J - Blue
+      7: { fill: '#fb923c', light: '#fed7aa', dark: '#ea580c' }, // L - Orange
+      8: { fill: '#64748b', light: '#94a3b8', dark: '#334155' }, // Garbage - Slate
+    };
+
+    let state = null;
+    let playing = false;
+    let stepping = false;
+    let timer = null;
+    let events = [];
+
+    const leftSelect = document.getElementById('left-loops');
+    const rightSelect = document.getElementById('right-loops');
+    const garbageSelect = document.getElementById('garbage-rows');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedLabel = document.getElementById('speed-label');
+    const showExpertEl = document.getElementById('show-expert');
+    const btnPlay = document.getElementById('btn-play');
+
+    for (let k = 1; k <= 8; k++) {
+      leftSelect.add(new Option(`loop=${k}`, String(k)));
+      rightSelect.add(new Option(`loop=${k}`, String(k)));
+    }
+
+    function drawCell(ctx, x, y, size, colorId, highlight = false) {
+      const palette = COLORS[colorId];
+      if (!palette) return;
+      const pad = 1;
+      ctx.fillStyle = palette.fill;
+      ctx.fillRect(x + pad, y + pad, size - 2 * pad, size - 2 * pad);
+
+      // Top/left bevel highlight
+      ctx.fillStyle = palette.light;
+      ctx.fillRect(x + pad, y + pad, size - 2 * pad, 3);
+      ctx.fillRect(x + pad, y + pad, 3, size - 2 * pad);
+
+      // Bottom/right shadow
+      ctx.fillStyle = palette.dark;
+      ctx.fillRect(x + pad, y + size - pad - 3, size - 2 * pad, 3);
+      ctx.fillRect(x + size - pad - 3, y + pad, 3, size - 2 * pad);
+
+      if (highlight) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
+      }
+    }
+
+    function drawBoard(canvasId, player, meta) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      const H = meta.height;
+      const W = meta.width;
+      const cell = Math.floor(canvas.width / W);
+
+      ctx.fillStyle = '#070b13';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle grid
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.lineWidth = 1;
+      for (let r = 0; r <= H; r++) {
+        ctx.beginPath();
+        ctx.moveTo(0, r * cell + 0.5);
+        ctx.lineTo(W * cell, r * cell + 0.5);
+        ctx.stroke();
+      }
+      for (let c = 0; c <= W; c++) {
+        ctx.beginPath();
+        ctx.moveTo(c * cell + 0.5, 0);
+        ctx.lineTo(c * cell + 0.5, H * cell);
+        ctx.stroke();
+      }
+
+      const last = player.last_move;
+      const landedSet = new Set(
+        last && last.cleared === 0
+          ? last.landed_cells.map(([r, c]) => `${r},${c}`)
+          : []
+      );
+
+      for (let r = 0; r < H; r++) {
+        for (let c = 0; c < W; c++) {
+          const cid = player.board[r][c];
+          if (cid > 0) {
+            drawCell(ctx, c * cell, r * cell, cell, cid, landedSet.has(`${r},${c}`));
+          }
+        }
+      }
+
+      // Flash cleared rows lightly
+      if (last && last.cleared_rows && last.cleared_rows.length > 0) {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+        for (const r of last.cleared_rows) {
+          ctx.fillRect(0, r * cell, W * cell, cell);
+        }
+      }
+
+      // Optional dashed outline where expert disagreed on last move
+      if (showExpertEl.checked && last && !last.is_optimal && last.expert_cells && last.cleared === 0) {
+        ctx.save();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 2;
+        for (const [r, c] of last.expert_cells) {
+          ctx.strokeRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
+        }
+        ctx.restore();
+      }
+
+      if (player.done) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#f87171';
+        ctx.font = 'bold 24px ui-sans-serif, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('TOP OUT', canvas.width / 2, canvas.height / 2);
+      }
+    }
+
+    function drawNextPiece(canvasId, pieceName, pieceId, pieceShapes) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const cells = pieceShapes[pieceName];
+      if (!cells) return;
+      const maxR = Math.max(...cells.map(([r]) => r)) + 1;
+      const maxC = Math.max(...cells.map(([, c]) => c)) + 1;
+      const size = 15;
+      const ox = Math.floor((canvas.width - maxC * size) / 2);
+      const oy = Math.floor((canvas.height - maxR * size) / 2);
+      for (const [r, c] of cells) {
+        drawCell(ctx, ox + c * size, oy + r * size, size, pieceId + 1, false);
+      }
+    }
+
+    function renderTrace(prefix, player) {
+      const traceEl = document.getElementById(`${prefix}-trace`);
+      const flipEl = document.getElementById(`${prefix}-flip-tag`);
+      const last = player.last_move;
+      if (!last || !last.trace) {
+        traceEl.innerHTML = '<div style="color: var(--muted);">Press Play or Step to inspect loop outputs.</div>';
+        flipEl.innerHTML = '';
+        return;
+      }
+
+      flipEl.innerHTML = last.flipped
+        ? '<span class="flip-tag">MIND CHANGED!</span>'
+        : `<span style="color: var(--muted);">Piece ${last.piece}</span>`;
+
+      const maxDelta = Math.max(1.0, ...last.trace.map(t => t.delta));
+      traceEl.innerHTML = last.trace.map(t => {
+        const pct = Math.min(100, Math.round((t.delta / maxDelta) * 100));
+        const mark = t.is_optimal ? '✓' : `-${t.regret.toFixed(1)}`;
+        const markColor = t.is_optimal ? 'var(--good)' : 'var(--warn)';
+        return `
+          <div class="trace-row ${t.is_optimal ? 'optimal' : ''}">
+            <span style="color: var(--muted);">L${t.loop}</span>
+            <span>(r${t.rot}, c${t.col})</span>
+            <span>${t.conf.toFixed(0)}%</span>
+            <div class="delta-bar-wrap" title="latent delta: ${t.delta}">
+              <div class="delta-bar" style="width:${pct}%"></div>
+            </div>
+            <span style="text-align:right; color:${markColor}; font-weight:700;">${mark}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function drawSparkline(canvasId, leftArr, rightArr) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const all = [...leftArr, ...rightArr];
+      const maxVal = Math.max(1, ...all);
+      const n = Math.max(leftArr.length, rightArr.length, 2);
+
+      // Horizontal guide lines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 3; i++) {
+        const y = Math.round((H * i) / 4) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+      function plot(arr, color) {
+        if (arr.length < 2) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        arr.forEach((v, idx) => {
+          const x = (idx / Math.max(1, n - 1)) * (W - 12) + 6;
+          const y = H - 8 - (v / maxVal) * (H - 16);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      plot(leftArr, '#38bdf8');
+      plot(rightArr, '#a78bfa');
+
+      ctx.fillStyle = '#8b9bb8';
+      ctx.font = '10px ui-monospace, monospace';
+      ctx.fillText(maxVal.toFixed(1), 6, 12);
+    }
+
+    function pushEvent(text, cls = '') {
+      events.unshift({ text, cls });
+      if (events.length > 40) events.pop();
+      const log = document.getElementById('event-log');
+      log.innerHTML = events.map(e => `<div class="event-item ${e.cls}">${e.text}</div>`).join('');
+    }
+
+    function updatePlayerUI(prefix, player, meta) {
+      document.getElementById(`${prefix}-title`).textContent = player.name;
+      document.getElementById(`${prefix}-depth`).textContent = `Depth ${player.effective_layers}`;
+      const statusEl = document.getElementById(`${prefix}-status`);
+      statusEl.textContent = player.done ? 'TOP OUT' : (playing ? 'PLAYING' : 'READY');
+      statusEl.className = player.done ? 'depth-pill status-dead' : 'depth-pill';
+
+      document.getElementById(`${prefix}-lines`).textContent = player.lines;
+      document.getElementById(`${prefix}-score`).textContent = player.score.toLocaleString();
+      document.getElementById(`${prefix}-pieces`).textContent = player.pieces;
+      document.getElementById(`${prefix}-next-name`).textContent = `Cur: ${player.current_piece_name} | Next: ${player.next_piece_name}`;
+      document.getElementById(`${prefix}-top1`).textContent = player.pieces ? `${player.expert_top1.toFixed(1)}%` : '—';
+      document.getElementById(`${prefix}-regret`).textContent = player.pieces ? player.mean_regret.toFixed(2) : '—';
+      document.getElementById(`${prefix}-ms`).textContent = player.pieces ? `${player.avg_ms.toFixed(1)} ms` : '—';
+
+      drawBoard(`canvas-${prefix}`, player, meta);
+      drawNextPiece(`next-${prefix}`, player.next_piece_name, player.next_piece, meta.piece_shapes);
+      renderTrace(prefix, player);
+    }
+
+    function render(data, logStepEvents = false) {
+      state = data;
+      const { meta, left, right } = data;
+
+      document.getElementById('model-badge').textContent =
+        `${meta.total_params.toLocaleString()} Shared Params • ${meta.checkpoint}`;
+      document.getElementById('arch-subtitle').textContent =
+        `Inkling-2-style ${meta.n_prelude} Prelude → ${meta.n_core} Looped Core × K → ${meta.n_coda} Coda | Same weights, matched 7-bag pieces.`;
+      document.getElementById('seed-badge').textContent =
+        `Seed: ${meta.seed} • Step: ${meta.step}`;
+
+      leftSelect.value = String(left.num_loops);
+      rightSelect.value = String(right.num_loops);
+      garbageSelect.value = String(meta.garbage_rows);
+
+      updatePlayerUI('left', left, meta);
+      updatePlayerUI('right', right, meta);
+
+      document.getElementById('vs-lines-l').textContent = left.lines;
+      document.getElementById('vs-lines-r').textContent = right.lines;
+      document.getElementById('vs-score-l').textContent = left.score.toLocaleString();
+      document.getElementById('vs-score-r').textContent = right.score.toLocaleString();
+      document.getElementById('vs-top1-l').textContent = `${left.expert_top1.toFixed(1)}%`;
+      document.getElementById('vs-top1-r').textContent = `${right.expert_top1.toFixed(1)}%`;
+      document.getElementById('vs-regret-l').textContent = left.mean_regret.toFixed(2);
+      document.getElementById('vs-regret-r').textContent = right.mean_regret.toFixed(2);
+      document.getElementById('vs-ms-l').textContent = `${left.avg_ms.toFixed(1)} ms`;
+      document.getElementById('vs-ms-r').textContent = `${right.avg_ms.toFixed(1)} ms`;
+      document.getElementById('vs-flips-l').textContent = left.mind_changes;
+      document.getElementById('vs-flips-r').textContent = right.mind_changes;
+
+      document.getElementById('legend-left').textContent = `■ ${left.name}`;
+      document.getElementById('legend-right').textContent = `■ ${right.name}`;
+
+      drawSparkline('chart-regret', left.history_regret, right.history_regret);
+      drawSparkline('chart-lines', left.history_lines, right.history_lines);
+
+      if (logStepEvents) {
+        for (const [side, p] of [[left.name, left], [right.name, right]]) {
+          const lm = p.last_move;
+          if (!lm) continue;
+          if (lm.flipped && lm.is_optimal) {
+            const first = lm.trace[0];
+            const fin = lm.trace[lm.trace.length - 1];
+            pushEvent(
+              `#${meta.step} ${side} [${lm.piece}] flipped L1(r${first.rot},c${first.col}) → L${fin.loop}(r${fin.rot},c${fin.col}) ✓`,
+              'flip'
+            );
+          } else if (lm.cleared >= 2) {
+            pushEvent(`#${meta.step} ${side} cleared ${lm.cleared} lines!`, 'clear');
+          }
+        }
+      }
+
+      if (left.done && right.done && playing) {
+        setPlaying(false);
+        pushEvent(`Match finished! ${left.name}: ${left.lines}L vs ${right.name}: ${right.lines}L`);
+      }
+    }
+
+    async function fetchState() {
+      const res = await fetch('/api/state');
+      render(await res.json(), false);
+    }
+
+    async function doStep() {
+      if (stepping) return;
+      stepping = true;
+      try {
+        const res = await fetch('/api/step', { method: 'POST' });
+        render(await res.json(), true);
+      } finally {
+        stepping = false;
+      }
+    }
+
+    async function doReset(overrides = {}) {
+      setPlaying(false);
+      events = [];
+      document.getElementById('event-log').innerHTML =
+        '<div style="color: var(--muted);">Match reset. Press Play or Step!</div>';
+      const payload = {
+        seed: overrides.seed ?? (state ? state.meta.seed : 42),
+        left_loops: Number(leftSelect.value),
+        right_loops: Number(rightSelect.value),
+        garbage_rows: Number(garbageSelect.value),
+      };
+      const res = await fetch('/api/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      render(await res.json(), false);
+    }
+
+    function scheduleLoop() {
+      if (!playing) return;
+      const ms = Math.max(35, Math.round(1000 / Number(speedSlider.value)));
+      timer = setTimeout(async () => {
+        if (!playing) return;
+        await doStep();
+        scheduleLoop();
+      }, ms);
+    }
+
+    function setPlaying(val) {
+      playing = val;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      btnPlay.textContent = playing ? '⏸ Pause' : '▶ Play';
+      btnPlay.className = playing ? 'playing' : 'primary';
+      if (playing) scheduleLoop();
+    }
+
+    btnPlay.addEventListener('click', () => setPlaying(!playing));
+    document.getElementById('btn-step').addEventListener('click', () => {
+      setPlaying(false);
+      doStep();
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => doReset());
+    document.getElementById('btn-new-seed').addEventListener('click', () => {
+      const newSeed = Math.floor(Math.random() * 100000);
+      doReset({ seed: newSeed });
+    });
+
+    leftSelect.addEventListener('change', () => doReset());
+    rightSelect.addEventListener('change', () => doReset());
+    garbageSelect.addEventListener('change', () => doReset());
+    showExpertEl.addEventListener('change', () => state && render(state, false));
+    speedSlider.addEventListener('input', () => {
+      speedLabel.textContent = `${speedSlider.value} mv/s`;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setPlaying(!playing);
+      } else if (e.code === 'ArrowRight' || e.key === '.') {
+        e.preventDefault();
+        setPlaying(false);
+        doStep();
+      }
+    });
+
+    fetchState();
+  </script>
+</body>
+</html>

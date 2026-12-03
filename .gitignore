@@ -1,0 +1,19 @@
+# Presentation slides (kept local only)
+slides/
+
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
